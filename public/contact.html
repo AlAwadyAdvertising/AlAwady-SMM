@@ -1,0 +1,35 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+  <title>اتصل بنا</title>
+  <style>
+    body { font-family: Arial; background:#0f172a; color:white; text-align:center; }
+    input, textarea, button {
+      width:300px;
+      padding:10px;
+      margin:10px;
+      border-radius:8px;
+      border:none;
+    }
+    button { background:#3b82f6; color:white; cursor:pointer; }
+  </style>
+</head>
+
+<body>
+
+<h1>📞 اتصل بنا</h1>
+
+<input id="name" placeholder="اسمك"><br>
+<input id="email" placeholder="الايميل"><br>
+<textarea id="msg" placeholder="رسالتك"></textarea><br>
+
+<button onclick="send()">📩 ارسال</button>
+
+<script>
+function send(){
+  alert("تم ارسال رسالتك ✅ (ممكن نربطها لاحقاً بالباك اند)");
+}
+</script>
+
+</body>
+</html>

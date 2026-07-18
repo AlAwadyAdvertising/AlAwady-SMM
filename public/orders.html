@@ -1,0 +1,146 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سجل طلباتي | العوضي SMM</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        :root { 
+            --primary: #22c55e; 
+            --bg-dark: #0f172a; 
+            --card-bg: #1e293b;
+            --text-dim: #94a3b8;
+        }
+        body { background: var(--bg-dark); color: white; font-family: 'Segoe UI', Tahoma, sans-serif; margin: 0; }
+        
+        .header { 
+            background: #020617; padding: 15px 5%; 
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid #1e293b; position: sticky; top: 0; z-index: 100;
+        }
+
+        .container { padding: 40px 20px; max-width: 900px; margin: auto; }
+        
+        .page-title { border-right: 4px solid var(--primary); padding-right: 15px; margin-bottom: 30px; }
+
+        .order-card { 
+            background: var(--card-bg); border-radius: 15px; padding: 20px; 
+            margin-bottom: 20px; border: 1px solid #334155;
+            display: flex; justify-content: space-between; align-items: center;
+            transition: 0.3s;
+        }
+        .order-card:hover { transform: scale(1.01); border-color: var(--primary); }
+
+        .order-info h4 { margin: 0 0 10px 0; color: var(--primary); font-size: 18px; }
+        .order-info p { margin: 5px 0; font-size: 14px; color: var(--text-dim); }
+        .order-info i { width: 20px; color: var(--primary); }
+
+        .status-badge { 
+            padding: 6px 15px; border-radius: 50px; font-size: 12px; font-weight: bold; 
+            text-transform: uppercase;
+        }
+        .pending { background: rgba(245, 158, 11, 0.2); color: #f59e0b; border: 1px solid #f59e0b; }
+        .completed, .Completed { background: rgba(34, 197, 94, 0.2); color: #22c55e; border: 1px solid #22c55e; }
+        .canceled, .Canceled { background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid #ef4444; }
+
+        .back-btn { 
+            color: white; text-decoration: none; background: #334155; 
+            padding: 10px 20px; border-radius: 10px; font-weight: bold; transition: 0.3s;
+        }
+        .back-btn:hover { background: var(--primary); }
+
+        .empty-state { text-align: center; padding: 50px; color: var(--text-dim); }
+        .empty-state i { font-size: 60px; margin-bottom: 20px; display: block; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div style="display:flex; align-items:center; gap:12px;">
+        <img src="https://iili.io/BKAcyR1.png" width="40" alt="Logo">
+        <b style="font-size: 20px;">سجل طلباتي</b>
+    </div>
+    <a href="index.html" class="back-btn"><i class="fa fa-home"></i> العودة للرئيسية</a>
+</div>
+
+<div class="container">
+    <div class="page-title">
+        <h2 style="margin:0">تتبع عملياتك</h2>
+        <p style="color:var(--text-dim); margin:5px 0 0; font-size:14px;">هنا تظهر جميع طلبات تزويد الخدمات الخاصة بك وحالتها اللحظية.</p>
+    </div>
+
+    <div id="ordersList">
+        <p style="text-align:center;">جاري فحص السجل...</p>
+    </div>
+</div>
+
+<script>
+    async function loadMyOrders() {
+        const token = localStorage.getItem("token");
+        if(!token) {
+            window.location.href="index.html";
+            return;
+        }
+
+        const list = document.getElementById("ordersList");
+
+        try {
+            const res = await fetch("/api/orders/my-orders", {
+                headers: { 
+                    "Authorization": "Bearer " + token,
+                    "Content-Type": "application/json"
+                }
+            });
+
+            if(!res.ok) throw new Error();
+
+            const orders = await res.json();
+
+            if(orders.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state animate__animated animate__fadeIn">
+                        <i class="fa fa-folder-open"></i>
+                        <p>لا توجد طلبات مسجلة بحسابك حتى الآن.</p>
+                        <a href="index.html" style="color:var(--primary); text-decoration:none;">اطلب أول خدمة لك الآن!</a>
+                    </div>`;
+                return;
+            }
+
+            list.innerHTML = orders.map(o => {
+                // تنسيق الحالة
+                const statusClass = (o.status || 'pending').toLowerCase();
+                const statusText = o.status === 'pending' || o.status === 'Pending' ? 'قيد الانتظار' : 
+                                 o.status === 'completed' || o.status === 'Completed' ? 'اكتمل بنجاح' : 'ملغي/خطأ';
+
+                return `
+                <div class="order-card animate__animated animate__fadeInUp">
+                    <div class="order-info">
+                        <h4><i class="fa fa-shopping-basket"></i> ${o.serviceName || 'خدمة تزويد'}</h4>
+                        <p><i class="fa fa-link"></i> الرابط: <small style="word-break: break-all;">${o.link}</small></p>
+                        <p><i class="fa fa-coins"></i> التكلفة: ${o.totalCost ? o.totalCost.toFixed(2) : ((o.price * o.quantity) / 1000).toFixed(2)} ج.م</p>
+
+                        <p><i class="fa fa-hashtag"></i> الكمية: ${o.quantity}</p>
+                        <p><i class="fa fa-calendar"></i> التاريخ: ${new Date(o.createdAt).toLocaleString('ar-EG')}</p>
+                    </div>
+                    <div>
+                        <span class="status-badge ${statusClass}">${statusText}</span>
+                    </div>
+                </div>
+                `;
+            }).join("");
+
+        } catch(e) { 
+            list.innerHTML = `
+                <div class="empty-state">
+                    <i class="fa fa-exclamation-triangle" style="color:#ef4444"></i>
+                    <p>فشل الاتصال بالسيرفر، يرجى المحاولة لاحقاً.</p>
+                </div>`;
+        }
+    }
+
+    window.onload = loadMyOrders;
+</script>
+</body>
+</html>

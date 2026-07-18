@@ -1,0 +1,167 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<!-- إعدادات PWA لتعريف المتصفح بالتطبيق -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0d1b2a">
+<link rel="apple-touch-icon" href="/images/icon-192x192.png">
+
+<!-- تسجيل Service Worker ليعمل في الخلفية -->
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/service-worker.js')
+        .then(registration => {
+          console.log('📱 PWA Service Worker Registered Successfully!', registration.scope);
+        })
+        .catch(error => {
+          console.log('❌ PWA Registration Failed:', error);
+        });
+    });
+  }
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تعديل الملف الشخصي | العوضي SMM</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --primary: #22c55e; --bg-dark: #0f172a; --card-bg: #1e293b; }
+        body { margin: 0; font-family: 'Segoe UI'; background: var(--bg-dark); color: white; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        
+        .profile-card { 
+            background: var(--card-bg); padding: 30px; border-radius: 25px; 
+            width: 90%; max-width: 400px; text-align: center; border: 1px solid #334155;
+        }
+
+        .avatar-edit { position: relative; width: 120px; height: 120px; margin: 0 auto 25px; }
+        .avatar-edit img { 
+            width: 100%; height: 100%; border-radius: 50%; 
+            object-fit: cover; border: 3px solid var(--primary); 
+        }
+        .btn-upload {
+            position: absolute; bottom: 5px; right: 5px; 
+            background: var(--primary); width: 35px; height: 35px; 
+            border-radius: 50%; display: flex; align-items: center; 
+            justify-content: center; cursor: pointer; border: 3px solid var(--card-bg);
+        }
+
+        .input-group { text-align: right; margin-bottom: 20px; }
+        label { display: block; color: #94a3b8; margin-bottom: 8px; font-size: 14px; }
+        input { 
+            width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155;
+            background: #0f172a; color: white; box-sizing: border-box;
+        }
+
+        .save-btn { 
+            width: 100%; padding: 15px; border-radius: 12px; border: none;
+            background: var(--primary); color: white; font-weight: bold; cursor: pointer;
+            font-size: 16px; transition: 0.3s;
+        }
+        .save-btn:disabled { background: #475569; }
+        .back-link { display: block; margin-top: 20px; color: #94a3b8; text-decoration: none; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="profile-card">
+    <h2 style="margin-top: 0;">تعديل الحساب</h2>
+    
+    <div class="avatar-edit">
+        <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" id="userAvatar">
+        <label for="fileInput" class="btn-upload"><i class="fa fa-camera"></i></label>
+        <input type="file" id="fileInput" hidden accept="image/*" onchange="handleImage(event)">
+    </div>
+
+    <div class="input-group">
+        <label>الاسم الكامل</label>
+        <input type="text" id="userName" placeholder="ادخل اسمك">
+    </div>
+
+    <div class="input-group">
+        <label>رقم الهاتف (لا يمكن تغييره)</label>
+        <input type="text" id="userPhone" disabled style="opacity: 0.5;">
+    </div>
+
+    <button class="save-btn" id="saveBtn" onclick="updateProfile()">حفظ التعديلات ✅</button>
+    
+    <a href="index.html" class="back-link"><i class="fa fa-arrow-right"></i> العودة للرئيسية</a>
+</div>
+
+<script>
+    const token = localStorage.getItem("token");
+    let base64Image = null;
+
+    // تحميل البيانات الحالية
+    window.onload = async () => {
+        if(!token) window.location.href = 'index.html';
+        try {
+            const res = await fetch("/api/user/me", { headers: { Authorization: "Bearer " + token }});
+            const data = await res.json();
+            document.getElementById("userName").value = data.name;
+            document.getElementById("userPhone").value = data.phone;
+            if(data.avatar) document.getElementById("userAvatar").src = data.avatar;
+        } catch(e) { console.log("خطأ في جلب البيانات"); }
+    };
+
+    // معالجة الصورة وتصغير حجمها تلقائياً
+    function handleImage(e) {
+        const file = e.target.files[0];
+        if(!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const img = new Image();
+            img.onload = function() {
+                // إنشاء Canvas لتقليل حجم الصورة (تلقائياً إلى 300x300 بكسل)
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = 300;
+                canvas.height = 300;
+                ctx.drawImage(img, 0, 0, 300, 300);
+                
+                base64Image = canvas.toDataURL('image/jpeg', 0.7); // ضغط بجودة 70%
+                document.getElementById("userAvatar").src = base64Image;
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    async function updateProfile() {
+        const name = document.getElementById("userName").value;
+        const btn = document.getElementById("saveBtn");
+        
+        btn.disabled = true;
+        btn.innerText = "جاري الحفظ...";
+
+        try {
+            const res = await fetch("/api/user/update", {
+                method: "POST",
+                headers: { 
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + token 
+                },
+                body: JSON.stringify({ 
+                    name: name,
+                    avatar: base64Image // إرسال الصورة المضغوطة
+                })
+            });
+
+            if(res.ok) {
+                localStorage.setItem("userName", name);
+                alert("تم تحديث بياناتك بنجاح ✅");
+                window.location.href = "index.html";
+            } else {
+                alert("حدث خطأ أثناء الحفظ");
+            }
+        } catch(e) {
+            alert("خطأ في الاتصال بالسيرفر");
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "حفظ التعديلات ✅";
+        }
+    }
+</script>
+
+</body>
+</html>
